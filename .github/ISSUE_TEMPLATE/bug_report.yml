@@ -1,0 +1,27 @@
+name: Bug report / Laporan masalah
+description: Something in RustCMD does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: English or Indonesian. Remove personal paths and secrets from any output.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open RustCMD
+        2. Type ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `ver`
+      description: Shows the RustCMD and Windows versions
+    validations:
+      required: true

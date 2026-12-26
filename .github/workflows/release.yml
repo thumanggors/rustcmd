@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+      - name: Test, build, and create the installer
+        shell: pwsh
+        run: ./rakit.ps1
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $hash = (Get-FileHash dist/RustCMD-Setup.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  RustCMD-Setup.exe" | Set-Content dist/RustCMD-Setup.exe.sha256
+          gh release create $env:GITHUB_REF_NAME dist/RustCMD-Setup.exe dist/RustCMD-Setup.exe.sha256 --verify-tag --generate-notes --title "RustCMD $env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE) { throw 'Release failed' }

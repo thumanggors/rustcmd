@@ -1,0 +1,49 @@
+[package]
+name = "rustcmd"
+version = "1.0.2"
+edition = "2024"
+description = "RustCMD: command prompt dengan jendela sendiri"
+license = "MIT"
+repository = "https://github.com/thumanggors/rustcmd"
+
+[[bin]]
+name = "RustCMD"
+path = "src/main.rs"
+
+[dependencies]
+# Tanpa "clipboard", salin dan tempel hanya berlaku di dalam jendela RustCMD sendiri.
+eframe = { version = "0.38.1", default-features = false, features = ["clipboard", "default_fonts", "glow"] }
+png = "0.18"
+raw-window-handle = "0.6"
+serde = { version = "1", features = ["derive"] }
+toml = "1.2"
+unicode-width = "0.2"
+vte = "0.15"
+windows-sys = { version = "0.61", features = [
+  "Wdk_System_SystemServices",
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_Graphics_Dwm",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_DataExchange",
+  "Win32_System_JobObjects",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_System_Time",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+strip = true

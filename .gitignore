@@ -1,0 +1,17 @@
+# Hasil rakitan
+/target
+/dist
+
+# Gambar uji lokal; gambar untuk README ada di docs/assets
+/shots
+
+# Rahasia dan file lokal
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+*.log
+.vscode/
+.idea/
+Thumbs.db
