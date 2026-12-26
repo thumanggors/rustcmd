@@ -121,6 +121,9 @@ pub struct Grid {
     pub cursor_visible: bool,
     pub title: Option<String>,
     pub bracketed_paste: bool,
+    /// Program ingin menerima gerakan tetikus, dan memakai format SGR.
+    mouse: bool,
+    mouse_sgr: bool,
     /// Balasan untuk pertanyaan program, misalnya posisi kursor.
     pub replies: String,
     origin: usize,
@@ -146,6 +149,8 @@ impl Term {
                 cursor_visible: true,
                 title: None,
                 bracketed_paste: false,
+                mouse: false,
+                mouse_sgr: false,
                 replies: String::new(),
                 origin: 0,
                 style: Style::default(),
@@ -226,6 +231,7 @@ impl Term {
         g.interactive = false;
         g.cursor_visible = true;
         g.bracketed_paste = false;
+        (g.mouse, g.mouse_sgr) = (false, false);
         g.title = None;
         g.style = Style::default();
         while g.lines.len() > g.origin + 1 && g.lines.last().is_some_and(Line::is_blank) {
@@ -254,6 +260,11 @@ impl Term {
 
     pub fn in_alt_screen(&self) -> bool {
         self.grid.main_screen.is_some()
+    }
+
+    /// Roda tetikus harus dikirim ke program, bukan menggulung riwayat kita.
+    pub fn wants_mouse(&self) -> bool {
+        self.grid.mouse && self.grid.mouse_sgr
     }
 }
 
@@ -608,6 +619,8 @@ impl Perform for Grid {
                     match p {
                         25 => self.cursor_visible = on,
                         2004 => self.bracketed_paste = on,
+                        1000 | 1002 | 1003 => self.mouse = on,
+                        1006 => self.mouse_sgr = on,
                         47 | 1047 | 1049 if on => self.enter_alt_screen(),
                         47 | 1047 | 1049 => self.leave_alt_screen(),
                         _ => {}
@@ -693,6 +706,22 @@ mod tests {
         t.write("\x1b[?1049l");
         t.end_interactive();
         assert_eq!(lines(&t), ["isi", ""]);
+    }
+
+    #[test]
+    fn program_meminta_tetikus() {
+        let mut t = Term::new(20, 4);
+        t.begin_interactive();
+        t.write("\x1b[?1049h\x1b[?1000h");
+        assert!(!t.wants_mouse()); // format lama tidak didukung
+        t.write("\x1b[?1003;1006h");
+        assert!(t.wants_mouse());
+        t.write("\x1b[?1003l");
+        assert!(!t.wants_mouse());
+        // Program yang berhenti mendadak tidak meninggalkan mode ini.
+        t.write("\x1b[?1000h");
+        t.end_interactive();
+        assert!(!t.wants_mouse());
     }
 
     #[test]

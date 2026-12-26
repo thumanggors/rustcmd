@@ -55,6 +55,7 @@ struct Content {
     dropped: usize,
     cursor: Option<Place>,
     alt: bool,
+    mouse: bool,
 }
 
 impl Content {
@@ -76,7 +77,7 @@ impl Content {
             cells.extend(crate::term::cells_of(&session.editor.text(), Style::default()));
             cursor = Some((last, at));
         }
-        Content { lines, dropped: g.dropped, cursor, alt: term.in_alt_screen() }
+        Content { lines, dropped: g.dropped, cursor, alt: term.in_alt_screen(), mouse: term.wants_mouse() }
     }
 
     fn text(&self, from: Place, to: Place) -> String {
@@ -94,6 +95,16 @@ impl Content {
             }
         }
         out.trim_end_matches(' ').to_string()
+    }
+}
+
+/// Satu putaran roda untuk program layar penuh. Agent AI meminta kode tetikus;
+/// program lain seperti `less` hanya mengenal tombol panah.
+fn wheel_code(mouse: bool, up: bool, col: usize, row: usize) -> String {
+    match (mouse, up) {
+        (true, _) => format!("\x1b[<{};{col};{row}M", if up { 64 } else { 65 }),
+        (false, true) => "\x1b[A".into(),
+        (false, false) => "\x1b[B".into(),
     }
 }
 
@@ -187,7 +198,7 @@ impl View {
         session.resize(cols, rows);
         let content = Content::read(session);
 
-        self.wheel(ui, session, &content, &response, cell.y, (cols, rows));
+        self.wheel(ui, session, &content, &response, cell, (cols, rows));
         let (top, total) = self.top_row(&content, cols, rows);
         let map = Map { content: &content, top, cols, rows, cell, origin: inner.min };
         self.mouse(ui, &map, &response);
@@ -204,21 +215,27 @@ impl View {
         actions
     }
 
-    fn wheel(&mut self, ui: &Ui, session: &Session, content: &Content, response: &egui::Response, line: f32, (cols, rows): (usize, usize)) {
+    fn wheel(&mut self, ui: &Ui, session: &Session, content: &Content, response: &egui::Response, cell: Vec2, (cols, rows): (usize, usize)) {
         if !response.hovered() {
             return;
         }
         self.wheel += ui.input(|i| if i.modifiers.ctrl { 0.0 } else { i.smooth_scroll_delta().y });
-        let steps = (self.wheel / line).trunc();
-        self.wheel -= steps * line;
+        // Program menggulung beberapa baris per putaran roda, jadi kirim satu kode per putaran.
+        let unit = if content.mouse { ui.ctx().options(|o| o.input_options.line_scroll_speed) } else { cell.y };
+        let steps = (self.wheel / unit).trunc();
+        self.wheel -= steps * unit;
         if steps == 0.0 {
             return;
         }
-        if let (true, Mode::Interactive(pty)) = (content.alt, session.mode()) {
-            let key = if steps > 0.0 { "\x1b[A" } else { "\x1b[B" };
-            pty.send(&key.repeat(steps.abs() as usize));
-        } else {
-            self.scroll(content, cols, rows, -steps as isize);
+        match session.mode() {
+            Mode::Interactive(pty) if content.mouse || content.alt => {
+                let at = ui.input(|i| i.pointer.hover_pos()).unwrap_or(response.rect.min) - response.rect.min - vec2(PAD, PAD);
+                let col = ((at.x / cell.x) as usize).min(cols - 1) + 1;
+                let row = ((at.y / cell.y) as usize).min(rows - 1) + 1;
+                let code = wheel_code(content.mouse, steps > 0.0, col, row);
+                pty.send(&code.repeat(steps.abs() as usize));
+            }
+            _ => self.scroll(content, cols, rows, -steps as isize),
         }
     }
 
@@ -510,4 +527,17 @@ fn scanlines(painter: &Painter, area: Rect) {
         y += 3.0;
     }
     painter.add(Shape::mesh(mesh));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roda_untuk_program_layar_penuh() {
+        assert_eq!(wheel_code(true, true, 10, 5), "\x1b[<64;10;5M");
+        assert_eq!(wheel_code(true, false, 1, 1), "\x1b[<65;1;1M");
+        assert_eq!(wheel_code(false, true, 10, 5), "\x1b[A");
+        assert_eq!(wheel_code(false, false, 10, 5), "\x1b[B");
+    }
 }
