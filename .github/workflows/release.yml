@@ -27,6 +27,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $hash = (Get-FileHash dist/RustCMD-Setup.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  RustCMD-Setup.exe" | Set-Content dist/RustCMD-Setup.exe.sha256
+          "$hash  RustCMD-Setup.exe`n" | Set-Content dist/RustCMD-Setup.exe.sha256 -NoNewline
           gh release create $env:GITHUB_REF_NAME dist/RustCMD-Setup.exe dist/RustCMD-Setup.exe.sha256 --verify-tag --generate-notes --title "RustCMD $env:GITHUB_REF_NAME"
           if ($LASTEXITCODE) { throw 'Release failed' }
